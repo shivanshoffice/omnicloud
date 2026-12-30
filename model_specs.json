@@ -1,0 +1,36 @@
+{
+  "model_name": "OmniCloudBluebon",
+  "model_type": "deep_learning",
+  "model_format": "onnx",
+  "model_path": "Models/model.onnx",
+  "precision": "FP16",
+  "mission": "Bluebon",
+  "input": {
+    "name": "rgb_nir",
+    "shape": [1, 4, 256, 256],
+    "layout": "NCHW",
+    "dtype": "float32",
+    "bands": ["red", "green", "blue", "nir"],
+    "resolution_m": 4.8,
+    "processing_level": "L1B"
+  },
+  "preprocessing": {
+    "normalization": "none",
+    "description": "Pass finite raw pixels. The ONNX graph selects red, green and NIR and standardizes nonzero values per tile and channel.",
+    "padding": 0,
+    "tile_size": 256,
+    "stride": 205
+  },
+  "output": {
+    "name": "logits",
+    "shape": [1, 4, 256, 256],
+    "layout": "NCHW",
+    "dtype": "float32",
+    "postprocessing": "Hann-weighted logit blending followed by channel argmax",
+    "type": "segmentation",
+    "suffix": "mask",
+    "bands": 1,
+    "raster_dtype": "uint8",
+    "classes": ["Clear", "Thick cloud", "Thin cloud", "Cloud shadow"]
+  }
+}

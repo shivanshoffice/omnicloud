@@ -1,0 +1,5 @@
+*.onnx binary
+*.tif binary
+*.cpp text eol=lf
+*.py text eol=lf
+*.json text eol=lf

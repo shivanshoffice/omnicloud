@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+Runtime/*
+!Runtime/.gitkeep
+*.engine
+*.plan
+*.trt
+*.aux.xml
+build/
+.env
