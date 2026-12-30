@@ -33,7 +33,7 @@ Add two **Predefined path** arguments. Enter the names without leading dashes. C
 
 No numeric arguments or auxiliary masks are needed. The executable uses the output path supplied by SURGE.
 
-The [submission guide](http://localhost:5000/docs/submission/) and [mission guide](http://localhost:5000/developer/missions/blubon) describe the layout and metadata. The precise JSON field names, engine handoff and native link libraries require confirmation through SURGE validation. The included model_specs.json describes the packaged tensors and preprocessing.
+Keep the portal suffix as `mask`. SURGE adds the hyphen. The version 1 manifest declares `output_suffix` as `-mask` and `output_extension` as `tif`. The reference file for `bluebon.tif` must be named `bluebon-mask.tif`. Keep the model name and class labels in the portal.
 
 ## Local execution
 
@@ -41,14 +41,14 @@ Use Python 3.10+ in a virtual environment from the repository root.
 
 ```sh
 python -m pip install -r requirements.txt
-python run.py --input SampleData/Input/bluebon.tif --output Runtime/bluebon_mask.tif
+python run.py --input SampleData/Input/bluebon.tif --output Runtime/bluebon-mask.tif
 ```
 
-Choose a new output path for each run. The checked-in [reference mask](SampleData/Output/bluebon_mask.tif) was generated with ONNX Runtime on CPU. The input is a synthetic 512 × 480 RGB+NIR TIFF at 4.8 m with no geographic location. It exercises overlap, edge padding and missing values. The reference records model predictions for checking execution. Assess accuracy with labeled mission imagery.
+Choose a new output path for each run. The [reference mask](SampleData/Output/bluebon-mask.tif) was written by the native TIFF writer using ONNX Runtime CPU predictions. The synthetic 256 × 256 sample includes clear and cloudy patches with missing pixels. It checks the inference and encoding path. GPU kernels can affect class decisions near ties. Assess accuracy separately on labeled mission imagery.
 
 ## Input and output
 
-Supply a co-registered TIFF with exactly four finite bands in red, green, blue, near-infrared order. Use radiometric values or reflectance, with zero for missing data. Band four must carry NIR. For projected data the runners check for 4.8 m pixels within 0.01 m. For an image without a projected CRS, supply pixels already sampled at 4.8 m. The output preserves the input pixel grid and available affine georeferencing.
+Use a top-left TIFF with four co-registered bands in red, green, blue, NIR order. The submission declares uint16 sensor samples at 4.8 m. The native reader also accepts uint8, planar or interleaved, tiled or stripped. Use zero for missing samples. Supply imagery already on the 4.8 m grid. The mission runner writes a pixel-aligned mask without geographic tags. The Python runner retains available affine georeferencing and checks projected pixel spacing.
 
 The model is a local FP16 RegNetY v4 export of [OmniCloudMask](https://github.com/DPIRD-DMA/OmniCloudMask) with an added ONNX input adapter. It accepts all four channels. The original network uses red, green and NIR. The adapter ignores blue and standardizes each selected band independently over nonzero pixels. Pass raw values only once. This adaptation uses the original weights at native 4.8 m. The upstream [resolution guide](https://omnicloudmask.readthedocs.io/en/latest/resolution.html) gives 5 m as the fine end of the supported range for recent models. Accuracy on Bluebon imagery has yet to be measured.
 
@@ -61,15 +61,15 @@ Both runners use 256-pixel tiles, a stride of 205 and zero padding on the right 
 
 ## Native execution
 
-SURGE manages the build and engine generation. The entrypoint targets Linux with C++17, GDAL, CUDA and TensorRT 8.6+ with named I/O. It expects a serialized engine built on the target device with float32 linear I/O. For a standalone test with the SDK and trtexec installed, run from this directory.
+SURGE builds main.cpp as C++17 with CUDA, TensorRT and libtiff. It generates `Models/model.engine` for the target Orin. The runner uses TensorRT 8.5 or newer with named, linear FP32 input and output tensors. For a standalone build on the target device, run these commands from the repository root.
 
 ```sh
-g++ -std=c++17 -O2 main.cpp $(gdal-config --cflags) -I/usr/local/cuda/include -L/usr/local/cuda/lib64 $(gdal-config --libs) -lnvinfer -lcudart -o Runtime/omnicloud
-trtexec --onnx=Models/model.onnx --fp16 --saveEngine=Runtime/model.engine
-Runtime/omnicloud --input SampleData/Input/bluebon.tif --output Runtime/native_mask.tif
+g++ -std=c++17 -O2 main.cpp -I/usr/local/cuda/include -L/usr/local/cuda/lib64 -ltiff -lnvinfer -lcudart -o Runtime/omnicloud
+/usr/src/tensorrt/bin/trtexec --onnx=Models/model.onnx --fp16 --saveEngine=Models/model.engine
+Runtime/omnicloud --input SampleData/Input/bluebon.tif --output Runtime/bluebon-mask.tif
 ```
 
-The executable accepts an explicit local `--engine` path, then checks the optional `SURGE_ENGINE_PATH` environment variable, then looks for one .engine, .plan or .trt file under Runtime/ and Models/. Only the ONNX model belongs in Git. GPU precision and compiler choices can shift predictions near class boundaries.
+Use `--engine` only for a standalone run with an alternate engine path. The packaged model loads the SURGE-generated engine by default. Keep generated engines and local outputs out of the submission.
 
 ## Attribution
 

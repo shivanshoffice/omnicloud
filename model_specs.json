@@ -1,36 +1,37 @@
 {
-  "model_name": "OmniCloudBluebon",
-  "model_type": "deep_learning",
-  "model_format": "onnx",
+  "schema_version": 1,
+  "model_format": "ONNX",
   "model_path": "Models/model.onnx",
-  "precision": "FP16",
-  "mission": "Bluebon",
-  "input": {
-    "name": "rgb_nir",
-    "shape": [1, 4, 256, 256],
-    "layout": "NCHW",
-    "dtype": "float32",
-    "bands": ["red", "green", "blue", "nir"],
-    "resolution_m": 4.8,
-    "processing_level": "L1B"
-  },
-  "preprocessing": {
-    "normalization": "none",
-    "description": "Pass finite raw pixels. The ONNX graph selects red, green and NIR and standardizes nonzero values per tile and channel.",
-    "padding": 0,
-    "tile_size": 256,
-    "stride": 205
-  },
-  "output": {
-    "name": "logits",
-    "shape": [1, 4, 256, 256],
-    "layout": "NCHW",
-    "dtype": "float32",
-    "postprocessing": "Hann-weighted logit blending followed by channel argmax",
-    "type": "segmentation",
-    "suffix": "mask",
-    "bands": 1,
-    "raster_dtype": "uint8",
-    "classes": ["Clear", "Thick cloud", "Thin cloud", "Cloud shadow"]
-  }
+  "onnx_opset": 17,
+  "tensorrt_precision": "FP16",
+  "calibration_artifact": "none",
+  "engine_input_name": "rgb_nir",
+  "engine_output_names": [
+    "logits"
+  ],
+  "input_tensor_shape": [
+    1,
+    4,
+    256,
+    256
+  ],
+  "input_bands": [
+    "R",
+    "G",
+    "B",
+    "NIR"
+  ],
+  "input_band_order": [
+    "R",
+    "G",
+    "B",
+    "NIR"
+  ],
+  "input_dtype": "uint16",
+  "engine_input_dtype": "FP32",
+  "engine_output_dtype": "FP32",
+  "preprocessing": "Read red, green, blue and NIR in file order as FP32 NCHW. Zero-pad 256x256 tiles at stride 205. ONNX selects red, green and NIR and standardizes nonzero samples per band per tile.",
+  "postprocessing": "Blend four logits per pixel with Hann weights, take argmax and write a single-band uint8 TIFF. Class IDs 0 clear, 1 thick cloud, 2 thin cloud, 3 cloud shadow. Missing pixels map to 0.",
+  "output_suffix": "-mask",
+  "output_extension": "tif"
 }
